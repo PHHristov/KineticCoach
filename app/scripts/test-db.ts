@@ -108,10 +108,11 @@ async function main() {
   await repo.updateUser(db, { ...users[1], weightKg: 82.5, heightCm: 181, goal: 'strength', experience: 'intermediate', lastActiveAt: 3000 });
   users = await repo.listUsers(db);
   check('profile update saved and reorders by activity', users[0].id === 'u1' && users[0].weightKg === 82.5 && users[0].goal === 'strength', users[0]);
-  await repo.saveSettings(db, 'u1', { voiceEnabled: false, countdownBeeps: true, prepSec: 5, displayName: 'ignored' });
+  await repo.saveSettings(db, 'u1', { voiceEnabled: false, countdownBeeps: true, prepSec: 5, formCheckInWorkout: true, displayName: 'ignored' });
   const st = await repo.getSettings(db, 'u1');
-  check('settings saved per user; display name comes from the profile', !st.voiceEnabled && st.prepSec === 5 && st.displayName === 'Pavlin', st);
-  check('other user keeps default settings', (await repo.getSettings(db, 'u2')).voiceEnabled === true);
+  check('settings saved per user; display name comes from the profile', !st.voiceEnabled && st.prepSec === 5 && st.formCheckInWorkout && st.displayName === 'Pavlin', st);
+  const st2 = await repo.getSettings(db, 'u2');
+  check('other user keeps default settings (camera off)', st2.voiceEnabled === true && st2.formCheckInWorkout === false, st2);
 
   console.log('Workouts and plans');
   const { plan, workouts } = samplePlanWithWorkouts();

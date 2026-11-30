@@ -18,6 +18,15 @@
         "cd app && PATH=/opt/homebrew/bin:$PATH npx expo start --web --port 8090"
       ],
       "port": 8090
+    },
+    {
+      "name": "web-8095",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "cd app && PATH=/opt/homebrew/bin:$PATH npx expo start --web --port 8095"
+      ],
+      "port": 8095
     }
   ]
 }

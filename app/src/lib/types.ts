@@ -79,6 +79,8 @@ export interface Settings {
   countdownBeeps: boolean;
   /** Seconds of "get ready" before the first exercise. */
   prepSec: number;
+  /** Use the camera form check during workouts (the choice made last time a workout started). */
+  formCheckInWorkout: boolean;
   displayName: string;
 }
 

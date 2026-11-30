@@ -20,7 +20,7 @@ import type { Db } from './schema';
  * Multi-row writes run in a transaction, so a failure never leaves half a workout behind.
  */
 
-export const DEFAULT_SETTINGS: Settings = { voiceEnabled: true, countdownBeeps: true, prepSec: 10, displayName: '' };
+export const DEFAULT_SETTINGS: Settings = { voiceEnabled: true, countdownBeeps: true, prepSec: 10, formCheckInWorkout: false, displayName: '' };
 
 const n = (v: number | undefined | null) => (v === undefined || v === null || Number.isNaN(v) ? null : v);
 const s = (v: string | undefined | null) => (v === undefined ? null : v);
