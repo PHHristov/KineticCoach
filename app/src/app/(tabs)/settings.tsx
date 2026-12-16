@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { Avatar } from '../../components/Avatar';
+import { GarminCard } from '../../components/GarminCard';
 import { Body, Button, Card, H2, Screen, Stepper, useTheme } from '../../components/ui';
 import { say, setVoiceEnabled } from '../../lib/voice';
 import { useStore } from '../../lib/store';
@@ -64,6 +65,7 @@ export default function SettingsScreen() {
             }}
           />
         </Card>
+        <GarminCard />
       </ScrollView>
     </Screen>
   );

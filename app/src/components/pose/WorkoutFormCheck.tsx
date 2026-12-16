@@ -26,6 +26,8 @@ type Props = {
   onRep?: () => number;
   /** Reps counted in this set so far (kept by the player, so it survives turning the camera off and on). */
   repCount?: number;
+  /** Called with each spoken form cue (e.g. to show it on a watch). */
+  onCue?: (text: string) => void;
   /** Simulated reps instead of the camera (web demo / testing). */
   demo?: boolean;
 };
@@ -35,7 +37,7 @@ type Props = {
  * whole workout (so the pose model loads once); each set gets a fresh analyzer and its reps
  * are saved to the form-check history when the set ends.
  */
-export function WorkoutFormCheck({ exerciseId, exerciseName, setKey, counting, onRep, repCount, demo }: Props) {
+export function WorkoutFormCheck({ exerciseId, exerciseName, setKey, counting, onRep, repCount, onCue, demo }: Props) {
   const { saveFormCheck } = useStore();
   const ex = formExerciseFor(exerciseId);
   const [status, setStatus] = useState<CameraStatus>({ kind: 'starting', message: 'Starting the camera…' });
@@ -90,11 +92,11 @@ export function WorkoutFormCheck({ exerciseId, exerciseName, setKey, counting, o
   }, [banner]);
 
   // The frame callback reads the latest props without restarting the camera.
-  const latest = useRef({ analyzer, ex, counting, onRep });
-  latest.current = { analyzer, ex, counting, onRep };
+  const latest = useRef({ analyzer, ex, counting, onRep, onCue });
+  latest.current = { analyzer, ex, counting, onRep, onCue };
 
   const onFrame = useCallback((f: PoseFrame) => {
-    const { analyzer, ex, counting, onRep } = latest.current;
+    const { analyzer, ex, counting, onRep, onCue } = latest.current;
     if (!analyzer || !ex || !counting) return [];
     const { state, events } = analyzer.update(f);
     count.current = state.reps;
@@ -102,9 +104,11 @@ export function WorkoutFormCheck({ exerciseId, exerciseName, setKey, counting, o
       if (e.type === 'cue') {
         const info = ex.issues[e.issue];
         say(info.cue);
+        onCue?.(info.cue);
         setBanner({ text: info.cue, good: false, at: f.t });
       } else if (e.type === 'partial') {
         say(ex.partialText);
+        onCue?.(ex.partialText);
         setBanner({ text: ex.partialText, good: false, at: f.t });
       } else if (e.type === 'rep') {
         if (e.newCount === false) {

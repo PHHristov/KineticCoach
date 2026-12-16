@@ -1,16 +1,18 @@
 import { useScreenAwake } from '../../lib/keepAwake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, H2, Screen, useTheme } from '../../components/ui';
 import { FinishScreen, type PersonalBest } from '../../components/FinishScreen';
 import { ExercisesLeft, SetProgressBar } from '../../components/WorkoutProgress';
+import { ExerciseGuide } from '../../components/pose/ExerciseGuide';
 import { WorkoutFormCheck } from '../../components/pose/WorkoutFormCheck';
 import { confirm } from '../../lib/confirm';
 import { formatDuration, uid } from '../../lib/id';
 import { buildSteps, type Step } from '../../lib/plan';
-import { formExerciseFor } from '../../lib/pose/exercises';
+import { formExerciseFor, howToFor } from '../../lib/pose/exercises';
+import { garminSupported, sendWatchCue, sendWatchState, useWatchMessages, type WatchCommand, type WatchState } from '../../lib/garmin';
 import { useStore } from '../../lib/store';
 import { setVolume } from '../../lib/stats';
 import type { CompletedSession, LoggedSet, WorkoutItem } from '../../lib/types';
@@ -59,6 +61,7 @@ export default function Player() {
   const [now, setNow] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
   const [voiceOn, setVoiceOn] = useState(settings.voiceEnabled);
+  const [howToOpen, setHowToOpen] = useState(false);
   /** The workout starts once the user has chosen camera on/off on the start screen. */
   const [started, setStarted] = useState(false);
   const [cameraOn, setCameraOn] = useState(settings.formCheckInWorkout);
@@ -75,6 +78,8 @@ export default function Player() {
   /** Reps the camera counted in the current set; kept here so turning the camera off and on doesn't reset it. */
   const cameraReps = useRef({ index: -1, n: 0 });
   const [cameraRepCount, setCameraRepCount] = useState(0);
+  /** Latest heart rate from the Garmin watch. */
+  const [heartRate, setHeartRate] = useState<{ bpm: number; at: number } | null>(null);
 
   const step: Step | undefined = steps[index];
   const elapsed = ((pausedAt ?? now) - stepStart) / 1000;
@@ -252,6 +257,102 @@ export default function Player() {
     }
   };
 
+  /* ---------- Garmin watch remote ---------- */
+
+  // What the watch shows; it counts the seconds itself, so this is only sent when something changes.
+  const watchState = (): WatchState => {
+    if (!workout || !step || !started) return { phase: 'idle' };
+    if (finished) return { phase: 'done', workout: workout.name };
+    const base = { workout: workout.name, paused: pausedAt !== null };
+    const left = remaining !== undefined ? Math.ceil(remaining) : -1;
+    if (step.kind === 'work') {
+      const counted = cameraOn && !!formExerciseFor(step.item.exerciseId);
+      return {
+        ...base,
+        phase: 'work',
+        name: step.item.exerciseName,
+        set: step.setNumber,
+        sets: step.item.sets,
+        mode: step.item.mode,
+        target: step.item.mode === 'reps' ? step.item.reps : 0,
+        reps: step.item.mode === 'reps' && counted ? cameraRepCount : -1,
+        remaining: step.item.mode === 'time' ? left : -1,
+        elapsed: Math.floor(elapsed),
+        kg10: Math.round(entry.weightKg * 10),
+        logReps: step.item.mode === 'reps' ? entry.reps : -1,
+      };
+    }
+    if (step.kind === 'rest') {
+      return {
+        ...base,
+        phase: step.active ? 'active' : 'rest',
+        name: step.active ? step.active.exerciseName : 'Rest',
+        next: step.next.exerciseName,
+        set: step.nextSetNumber,
+        sets: step.next.sets,
+        remaining: left,
+      };
+    }
+    return { ...base, phase: 'prep', name: step.next.exerciseName, next: step.next.exerciseName, remaining: left };
+  };
+  const latestWatchState = useRef(watchState);
+  latestWatchState.current = watchState;
+
+  useEffect(() => {
+    if (garminSupported) sendWatchState(latestWatchState.current());
+  }, [started, finished, index, pausedAt, extraSec, cameraRepCount, cameraOn, entry.weightKg, entry.reps]);
+  // Leaving the player tells the watch there's no workout any more.
+  useEffect(() => () => sendWatchState({ phase: 'idle' }), []);
+
+  const endFromWatch = () => {
+    const n = logged.current.size;
+    stopVoice();
+    if (!finished && n) saveSession(true);
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
+  useWatchMessages({
+    onHello: () => sendWatchState(latestWatchState.current()),
+    onHeartRate: (bpm) => setHeartRate({ bpm, at: Date.now() }),
+    onSetLog: (weightKg, reps) => {
+      if (step?.kind !== 'work') return;
+      const clamp = (n: number) => Math.min(1000, Math.max(0, n));
+      setEntry((e) => ({ weightKg: clamp(weightKg), reps: step.item.mode === 'reps' && reps >= 0 ? clamp(Math.round(reps)) : e.reps }));
+    },
+    onCommand: (cmd: WatchCommand) => {
+      if (!step || finished) return;
+      if (!started) {
+        // START on the watch while the phone shows the start screen begins the workout.
+        if (cmd === 'done' || cmd === 'resume') start();
+        return;
+      }
+      switch (cmd) {
+        case 'done':
+          if (step.kind === 'work' && step.item.mode === 'reps') goTo(index + 1, true);
+          break;
+        case 'pause':
+          if (pausedAt === null) togglePause();
+          break;
+        case 'resume':
+          if (pausedAt !== null) togglePause();
+          break;
+        case 'skip':
+          goTo(index + 1, false);
+          break;
+        case 'back':
+          if (index > 0) goTo(index - 1, false);
+          break;
+        case 'add15':
+          if (step.kind === 'rest') setExtraSec((x) => x + 15);
+          break;
+        case 'end':
+          endFromWatch();
+          break;
+      }
+    },
+  });
+
   if (!ready) return <Screen />;
   if (!workout || steps.length === 0) {
     return (
@@ -306,6 +407,12 @@ export default function Player() {
         : { id: step.next.exerciseId, name: step.next.exerciseName };
   // With the camera on, the step info is shown smaller so the camera gets most of the screen.
   const c = cameraOn;
+  const howTo = howToFor(watched.id);
+  const openHowTo = () => {
+    // Watching the demo shouldn't eat into the set or the rest.
+    if (pausedAt === null) togglePause();
+    setHowToOpen(true);
+  };
 
   return (
     <Screen style={{ backgroundColor: color }}>
@@ -319,6 +426,16 @@ export default function Player() {
             {workout.name}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
+            {heartRate && now - heartRate.at < 20000 ? (
+              <Text style={pill} accessibilityLabel={`Heart rate ${heartRate.bpm} beats per minute`}>
+                ♥ {heartRate.bpm}
+              </Text>
+            ) : null}
+            {howTo ? (
+              <Pressable onPress={openHowTo} accessibilityRole="button" accessibilityLabel={`How to do ${watched.name}`} hitSlop={12}>
+                <Text style={pill}>▶ How to</Text>
+              </Pressable>
+            ) : null}
             <Pressable onPress={() => setCameraOn((v) => !v)} accessibilityRole="switch" accessibilityState={{ checked: cameraOn }} accessibilityLabel="Camera form check" hitSlop={12}>
               <Text style={[pill, cameraOn ? { backgroundColor: '#fff', color } : null]}>{cameraOn ? '📷 On' : '📷 Off'}</Text>
             </Pressable>
@@ -344,6 +461,7 @@ export default function Player() {
                 return counted;
               }}
               repCount={cameraRepCount}
+              onCue={sendWatchCue}
               demo={demo === '1'}
             />
           </View>
@@ -425,6 +543,21 @@ export default function Player() {
           </View>
         </View>
       </View>
+      {howTo ? (
+        <Modal visible={howToOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setHowToOpen(false)}>
+          <ExerciseGuide
+            name={watched.name}
+            guide={howTo.guide}
+            joint={howTo.joint}
+            voice={voiceOn}
+            onClose={() => {
+              setHowToOpen(false);
+              // The guide has its own voice switch; put the player's back.
+              setVoiceEnabled(voiceOn);
+            }}
+          />
+        </Modal>
+      ) : null}
     </Screen>
   );
 }

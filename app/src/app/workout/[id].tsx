@@ -1,18 +1,23 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShare } from '../../components/ShareButton';
+import { ExerciseGuide } from '../../components/pose/ExerciseGuide';
 import { Body, Button, Card, Chip, H1, H2, Screen, useTheme } from '../../components/ui';
 import { confirm } from '../../lib/confirm';
 import { clone, formatDuration, uid } from '../../lib/id';
 import { describeRest, describeSet, estimateWorkout } from '../../lib/plan';
-import { formExerciseFor } from '../../lib/pose/exercises';
+import { formExerciseFor, howToFor } from '../../lib/pose/exercises';
 import { shareLink } from '../../lib/share';
 import { useStore } from '../../lib/store';
+import { setVoiceEnabled } from '../../lib/voice';
 
 export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { workouts, plans, deleteWorkout, saveWorkout, ready } = useStore();
+  const { workouts, plans, settings, deleteWorkout, saveWorkout, ready } = useStore();
+  const [watching, setWatching] = useState<{ id: string; name: string } | null>(null);
+  const watchingGuide = watching ? howToFor(watching.id) : undefined;
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { share, panel } = useShare();
@@ -92,15 +97,35 @@ export default function WorkoutDetail() {
                   {describeSet(item)}
                   {describeRest(item) ? ` · ${describeRest(item)}` : ''}
                 </Body>
-                {formExerciseFor(item.exerciseId) ? (
-                  <Text
-                    accessibilityRole="link"
-                    onPress={() => router.push({ pathname: '/form-check', params: { exercise: formExerciseFor(item.exerciseId)!.id } })}
-                    style={{ color: t.primary, fontWeight: '700', marginTop: 2 }}
-                  >
-                    📷 Check form
-                  </Text>
-                ) : null}
+                <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+                  {howToFor(item.exerciseId) ? (
+                    <Text
+                      accessibilityRole="button"
+                      onPress={() => setWatching({ id: item.exerciseId, name: item.exerciseName })}
+                      style={{ color: t.primary, fontWeight: '700', marginTop: 2 }}
+                    >
+                      ▶ How to
+                    </Text>
+                  ) : null}
+                  {item.activeRest && howToFor(item.activeRest.exerciseId) ? (
+                    <Text
+                      accessibilityRole="button"
+                      onPress={() => setWatching({ id: item.activeRest!.exerciseId, name: item.activeRest!.exerciseName })}
+                      style={{ color: t.primary, fontWeight: '700', marginTop: 2 }}
+                    >
+                      ▶ {item.activeRest.exerciseName}
+                    </Text>
+                  ) : null}
+                  {formExerciseFor(item.exerciseId) ? (
+                    <Text
+                      accessibilityRole="link"
+                      onPress={() => router.push({ pathname: '/form-check', params: { exercise: formExerciseFor(item.exerciseId)!.id } })}
+                      style={{ color: t.primary, fontWeight: '700', marginTop: 2 }}
+                    >
+                      📷 Check form
+                    </Text>
+                  ) : null}
+                </View>
               </Card>
               {!last && item.restAfterSec > 0 ? (
                 <Text style={{ color: t.rest, fontWeight: '700', textAlign: 'center', fontSize: 13 }}>
@@ -111,6 +136,20 @@ export default function WorkoutDetail() {
           );
         })}
       </ScrollView>
+      {watching && watchingGuide ? (
+        <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setWatching(null)}>
+          <ExerciseGuide
+            name={watching.name}
+            guide={watchingGuide.guide}
+            joint={watchingGuide.joint}
+            voice={settings.voiceEnabled}
+            onClose={() => {
+              setWatching(null);
+              setVoiceEnabled(settings.voiceEnabled);
+            }}
+          />
+        </Modal>
+      ) : null}
     </Screen>
   );
 }

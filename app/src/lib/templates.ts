@@ -1,5 +1,6 @@
 import { BUILT_IN_EXERCISES } from './exercises';
 import { uid } from './id';
+import { pilatesBeginnerPlan, pilatesProgressPlan } from './pilates';
 import { samplePlanWithWorkouts } from './samples';
 import type { ActiveRest, Plan, Workout, WorkoutItem } from './types';
 
@@ -12,6 +13,8 @@ export type PlanTemplate = {
   name: string;
   summary: string;
   daysPerWeek: number;
+  /** Pilates plans are also listed on the Pilates tab. */
+  kind?: 'pilates';
   build: () => { plan: Plan; workouts: Workout[] };
 };
 
@@ -125,5 +128,21 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     summary: 'Classic strength split: two upper-body and two lower-body days.',
     daysPerWeek: 4,
     build: samplePlanWithWorkouts,
+  },
+  {
+    id: 'pilates-beginner-3',
+    name: 'Pilates Beginner (3 days)',
+    summary: 'Mat Pilates basics, back health and core. Short, low-impact sessions.',
+    daysPerWeek: 3,
+    kind: 'pilates',
+    build: pilatesBeginnerPlan,
+  },
+  {
+    id: 'pilates-progress-4',
+    name: 'Pilates Progression (4 days)',
+    summary: 'Classical mat flow, lower body, core and advanced mat for when the basics feel easy.',
+    daysPerWeek: 4,
+    kind: 'pilates',
+    build: pilatesProgressPlan,
   },
 ];

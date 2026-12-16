@@ -87,9 +87,14 @@ function upsert<T extends { id: string }>(list: T[], items: T[]): T[] {
   return next;
 }
 
-/** Writes in the background; a failure is logged and doesn't break the screen. */
-function persist(task: Promise<unknown>, what: string) {
-  task.catch((e) => console.error(`Could not save ${what}:`, e));
+/**
+ * Writes in the background; a failure is logged and doesn't break the screen. Writes run one at a
+ * time, in order: SQLite can't start a transaction while another is open (e.g. saving a plan's
+ * workouts and then the plan straight after).
+ */
+let writes: Promise<unknown> = Promise.resolve();
+function persist(task: () => Promise<unknown>, what: string) {
+  writes = writes.then(task).catch((e) => console.error(`Could not save ${what}:`, e));
 }
 
 const EMPTY: repo.UserData = { workouts: [], plans: [], schedule: null, history: [], customExercises: [], settings: repo.DEFAULT_SETTINGS, formChecks: [] };
@@ -208,7 +213,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const forUser = (fn: (db: Db, userId: string) => Promise<unknown>, what: string) => {
     const id = userIdRef.current;
-    if (id && dbRef.current) persist(fn(dbRef.current, id), what);
+    const db = dbRef.current;
+    if (id && db) persist(() => fn(db, id), what);
   };
 
   const saveWorkout = useCallback((w: Workout) => {

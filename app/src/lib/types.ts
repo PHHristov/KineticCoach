@@ -6,7 +6,8 @@ export type ExerciseCategory =
   | 'Core'
   | 'Full body'
   | 'Cardio'
-  | 'Mobility';
+  | 'Mobility'
+  | 'Pilates';
 
 export const CATEGORIES: ExerciseCategory[] = [
   'Upper body',
@@ -15,6 +16,7 @@ export const CATEGORIES: ExerciseCategory[] = [
   'Full body',
   'Cardio',
   'Mobility',
+  'Pilates',
 ];
 
 export interface Exercise {
@@ -28,8 +30,8 @@ export interface Exercise {
   custom?: boolean;
 }
 
-export type WorkoutType = 'HIIT' | 'Strength' | 'Bodyweight' | 'Mobility' | 'Custom';
-export const WORKOUT_TYPES: WorkoutType[] = ['HIIT', 'Strength', 'Bodyweight', 'Mobility', 'Custom'];
+export type WorkoutType = 'HIIT' | 'Strength' | 'Bodyweight' | 'Mobility' | 'Pilates' | 'Custom';
+export const WORKOUT_TYPES: WorkoutType[] = ['HIIT', 'Strength', 'Bodyweight', 'Mobility', 'Pilates', 'Custom'];
 
 /** One exercise inside a workout, with its set scheme and rest periods. */
 export interface WorkoutItem {

@@ -2,6 +2,8 @@ import type { IssueInfo, PoseAnalyzer, RepBase, View } from './analyzer';
 import { CURL_CHECKS_BY_VIEW, CURL_ISSUES, CurlAnalyzer, curlRepSpeech, type CurlRep } from './curlAnalyzer';
 import { CURL_GUIDE, SQUAT_GUIDE, type Guide } from './guide';
 import { L, type Point, type Point3 } from './landmarks';
+import { GYM_GUIDES } from './gymGuides';
+import { MOVEMENT_GUIDES } from './pilatesGuides';
 import { curlDemoFrame, demoFrame } from './simulate';
 import { CHECKS_BY_VIEW, ISSUES, repSpeech, SquatAnalyzer, type RepResult } from './squatAnalyzer';
 
@@ -89,4 +91,12 @@ export function formExercise(id: string | undefined): FormExercise {
 /** The form check for a library exercise, if there is one. */
 export function formExerciseFor(exerciseId: string): FormExercise | undefined {
   return FORM_EXERCISES.find((e) => e.exerciseIds.includes(exerciseId));
+}
+
+/** The animated "how to" for a library exercise: a Pilates movement guide or a form-check guide. */
+export function howToFor(exerciseId: string): { guide: Guide; joint?: number } | undefined {
+  const move = MOVEMENT_GUIDES[exerciseId] ?? GYM_GUIDES[exerciseId];
+  if (move) return { guide: move };
+  const fx = formExerciseFor(exerciseId);
+  return fx ? { guide: fx.guide, joint: fx.guideJoint } : undefined;
 }
