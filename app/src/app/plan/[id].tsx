@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShare } from '../../components/ShareButton';
 import { Body, Button, Card, H1, H2, Screen, useTheme } from '../../components/ui';
-import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../lib/calendar';
+import { trainingDayOrder, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../lib/calendar';
 import { confirm } from '../../lib/confirm';
 import { formatDuration } from '../../lib/id';
 import { estimateWorkout } from '../../lib/plan';
@@ -40,6 +40,9 @@ export default function PlanDetail() {
   const needed = plan.workoutIds.length;
   const sortedDays = days.slice().sort((a, b) => a - b);
   const unchanged = isActive && schedule && schedule.days.join() === sortedDays.join();
+  // Day 1 is the first picked day from today (or from when the active plan was started).
+  const startedAt = isActive && schedule ? schedule.startedAt : Date.now();
+  const runOrder = trainingDayOrder(sortedDays, startedAt);
 
   const toggleDay = (d: number) => {
     setHint(null);
@@ -53,7 +56,7 @@ export default function PlanDetail() {
   };
 
   const start = () => {
-    setSchedule({ planId: plan.id, days: sortedDays, startedAt: isActive && schedule ? schedule.startedAt : Date.now() });
+    setSchedule({ planId: plan.id, days: sortedDays, startedAt });
     router.dismissTo('/');
   };
 
@@ -89,7 +92,7 @@ export default function PlanDetail() {
           <Card style={{ gap: 12 }}>
             <H2>{isActive ? 'Your training days' : `Pick ${needed} training day${needed === 1 ? '' : 's'}`}</H2>
             <Body muted>
-              {days.length} of {needed} selected. Workouts are assigned in order to the days you pick.
+              {days.length} of {needed} selected. Day 1 is your first picked day from today, then the workouts follow in order.
             </Body>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {WEEKDAYS_SHORT.map((label, d) => {
@@ -117,7 +120,7 @@ export default function PlanDetail() {
             {hint ? <Text style={{ color: t.danger }}>{hint}</Text> : null}
             {sortedDays.length ? (
               <View style={{ gap: 4 }}>
-                {sortedDays.map((d, i) => (
+                {runOrder.map((d, i) => (
                   <Body key={d} style={{ fontSize: 14 }}>
                     <Text style={{ fontWeight: '700' }}>{WEEKDAYS_LONG[d]}</Text> → {planWorkouts[i]?.name ?? 'Missing workout'}
                   </Body>

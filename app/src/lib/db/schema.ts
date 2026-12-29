@@ -175,6 +175,46 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE workout_items ADD COLUMN active_rest_name TEXT;
   ALTER TABLE workout_items ADD COLUMN active_rest_sec INTEGER;
   `,
+  // 3 — food log (day is a local calendar day, YYYY-MM-DD; NULL nutrition values = not known)
+  `
+  CREATE TABLE food_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    meal TEXT NOT NULL CHECK (meal IN ('breakfast', 'lunch', 'dinner', 'snack')),
+    name TEXT NOT NULL,
+    amount TEXT NOT NULL DEFAULT '',
+    kcal REAL,
+    protein_g REAL,
+    carbs_g REAL,
+    fat_g REAL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_food_user ON food_entries(user_id, day);
+  `,
+  // 4 — saved meals (foods logged together)
+  `
+  CREATE TABLE saved_meals (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE saved_meal_foods (
+    id TEXT PRIMARY KEY NOT NULL,
+    meal_id TEXT NOT NULL REFERENCES saved_meals(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    amount TEXT NOT NULL DEFAULT '',
+    kcal REAL,
+    protein_g REAL,
+    carbs_g REAL,
+    fat_g REAL
+  );
+  CREATE INDEX idx_saved_meals_user ON saved_meals(user_id);
+  CREATE INDEX idx_saved_meal_foods ON saved_meal_foods(meal_id, position);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

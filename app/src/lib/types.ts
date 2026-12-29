@@ -6,7 +6,9 @@ export type ExerciseCategory =
   | 'Core'
   | 'Full body'
   | 'Cardio'
-  | 'Mobility';
+  | 'Mobility'
+  | 'Pilates'
+  | 'Yoga';
 
 export const CATEGORIES: ExerciseCategory[] = [
   'Upper body',
@@ -15,6 +17,8 @@ export const CATEGORIES: ExerciseCategory[] = [
   'Full body',
   'Cardio',
   'Mobility',
+  'Pilates',
+  'Yoga',
 ];
 
 export interface Exercise {
@@ -28,8 +32,8 @@ export interface Exercise {
   custom?: boolean;
 }
 
-export type WorkoutType = 'HIIT' | 'Strength' | 'Bodyweight' | 'Mobility' | 'Custom';
-export const WORKOUT_TYPES: WorkoutType[] = ['HIIT', 'Strength', 'Bodyweight', 'Mobility', 'Custom'];
+export type WorkoutType = 'HIIT' | 'Strength' | 'Bodyweight' | 'Mobility' | 'Pilates' | 'Yoga' | 'Custom';
+export const WORKOUT_TYPES: WorkoutType[] = ['HIIT', 'Strength', 'Bodyweight', 'Mobility', 'Pilates', 'Yoga', 'Custom'];
 
 /** One exercise inside a workout, with its set scheme and rest periods. */
 export interface WorkoutItem {
@@ -79,6 +83,8 @@ export interface Settings {
   countdownBeeps: boolean;
   /** Seconds of "get ready" before the first exercise. */
   prepSec: number;
+  /** Use the camera form check during workouts (the choice made last time a workout started). */
+  formCheckInWorkout: boolean;
   displayName: string;
 }
 
@@ -130,7 +136,7 @@ export interface Plan {
 /** The plan the user follows and the weekdays they train on. */
 export interface Schedule {
   planId: string;
-  /** Weekdays, 0 = Monday … 6 = Sunday, sorted. days[i] runs plan.workoutIds[i]. */
+  /** Weekdays, 0 = Monday … 6 = Sunday, sorted. Workouts run in order from the first of these on or after startedAt (see trainingDayOrder). */
   days: number[];
   startedAt: number;
 }
@@ -176,4 +182,35 @@ export interface FormCheckRecord {
   reps: FormCheckRepRecord[];
   /** Rep counter (left + right = one rep for curls), which can differ from reps.length. */
   count: number;
+}
+
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+/** A food and an amount of it. Nutrition values are for the whole amount; undefined = not known. */
+export interface FoodPortion {
+  id: string;
+  name: string;
+  /** Free text, e.g. "150 g" or "2 slices". */
+  amount: string;
+  kcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
+/** One food the user ate. */
+export interface FoodEntry extends FoodPortion {
+  /** Local calendar day it was eaten, YYYY-MM-DD (so it stays on that day if the time zone changes). */
+  day: string;
+  meal: Meal;
+  createdAt: number;
+}
+
+/** A named group of foods that is logged in one go. Logging copies the foods, so later edits don't change past days. */
+export interface SavedMeal {
+  id: string;
+  name: string;
+  foods: FoodPortion[];
+  createdAt: number;
+  updatedAt: number;
 }

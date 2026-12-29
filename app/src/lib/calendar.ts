@@ -36,6 +36,16 @@ export function daysBetween(a: Date | number, b: Date | number): number {
   return Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / DAY_MS);
 }
 
+/**
+ * Training days in the order the plan's workouts run: starting with the first training day
+ * on or after the day the plan was started, so a plan started on a Thursday begins with day 1.
+ */
+export function trainingDayOrder(days: number[], startedAt: Date | number): number[] {
+  const sorted = days.slice().sort((a, b) => a - b);
+  const first = sorted.findIndex((d) => d >= weekday(new Date(startedAt)));
+  return first <= 0 ? sorted : [...sorted.slice(first), ...sorted.slice(0, first)];
+}
+
 export type DayPlan = {
   date: Date;
   workout?: Workout;
@@ -59,7 +69,7 @@ export function planForDay(
   let workout: Workout | undefined;
   // Days before the plan was started are not scheduled (so they never show as missed).
   if (schedule && plan && startOfDay(date) >= startOfDay(schedule.startedAt)) {
-    const slot = schedule.days.indexOf(weekday(date));
+    const slot = trainingDayOrder(schedule.days, schedule.startedAt).indexOf(weekday(date));
     const id = slot >= 0 ? plan.workoutIds[slot] : undefined;
     workout = id ? workouts.find((w) => w.id === id) : undefined;
   }

@@ -6,11 +6,13 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import { BUILT_IN_EXERCISES } from '../src/lib/exercises';
+import { COMMON_FOODS, nutritionFor, searchFoods, sourceFood, withUnit } from '../src/lib/foods';
 import { importLegacy, readLegacy } from '../src/lib/db/legacy';
 import * as repo from '../src/lib/db/repo';
 import { migrate, MIGRATIONS, SCHEMA_VERSION, type Db, type SqlValue } from '../src/lib/db/schema';
+import { dayKey, dayTotals, entriesFromMeal, parseDay, recentFoods } from '../src/lib/nutrition';
 import { samplePlanWithWorkouts } from '../src/lib/samples';
-import type { CompletedSession, UserProfile, Workout } from '../src/lib/types';
+import type { CompletedSession, FoodEntry, SavedMeal, UserProfile, Workout } from '../src/lib/types';
 
 function nodeDb(): Db & { raw: DatabaseSync } {
   const d = new DatabaseSync(':memory:');
@@ -108,10 +110,11 @@ async function main() {
   await repo.updateUser(db, { ...users[1], weightKg: 82.5, heightCm: 181, goal: 'strength', experience: 'intermediate', lastActiveAt: 3000 });
   users = await repo.listUsers(db);
   check('profile update saved and reorders by activity', users[0].id === 'u1' && users[0].weightKg === 82.5 && users[0].goal === 'strength', users[0]);
-  await repo.saveSettings(db, 'u1', { voiceEnabled: false, countdownBeeps: true, prepSec: 5, displayName: 'ignored' });
+  await repo.saveSettings(db, 'u1', { voiceEnabled: false, countdownBeeps: true, prepSec: 5, formCheckInWorkout: true, displayName: 'ignored' });
   const st = await repo.getSettings(db, 'u1');
-  check('settings saved per user; display name comes from the profile', !st.voiceEnabled && st.prepSec === 5 && st.displayName === 'Pavlin', st);
-  check('other user keeps default settings', (await repo.getSettings(db, 'u2')).voiceEnabled === true);
+  check('settings saved per user; display name comes from the profile', !st.voiceEnabled && st.prepSec === 5 && st.formCheckInWorkout && st.displayName === 'Pavlin', st);
+  const st2 = await repo.getSettings(db, 'u2');
+  check('other user keeps default settings (camera off)', st2.voiceEnabled === true && st2.formCheckInWorkout === false, st2);
 
   console.log('Workouts and plans');
   const { plan, workouts } = samplePlanWithWorkouts();
@@ -197,6 +200,77 @@ async function main() {
   await repo.insertCustomExercise(db, 'u1', { id: 'c1', name: 'Archer push-up', category: 'Upper body', defaultMode: 'reps', custom: true });
   check('custom exercise belongs to its user only', (await repo.listCustomExercises(db, 'u1')).length === 1 && (await repo.listCustomExercises(db, 'u2')).length === 0);
 
+  console.log('Food log');
+  const oats: FoodEntry = { id: 'fd1', day: '2026-03-29', meal: 'breakfast', name: 'Oats', amount: '80 g', kcal: 300, proteinG: 10.5, carbsG: 50, fatG: 0, createdAt: 1 };
+  const apple: FoodEntry = { id: 'fd2', day: '2026-03-29', meal: 'snack', name: 'Apple', amount: '', createdAt: 2 };
+  await repo.saveFoodEntry(db, 'u1', oats);
+  await repo.saveFoodEntry(db, 'u1', apple);
+  let foods = await repo.listFoodEntries(db, 'u1');
+  check('foods round-trip; unknown values stay unknown and 0 stays 0', foods.length === 2 && foods[0].kcal === undefined && foods[1].fatG === 0 && foods[1].proteinG === 10.5, foods);
+  const totals = dayTotals(foods);
+  check('day totals add up and count foods without calories', totals.kcal === 300 && totals.proteinG === 10.5 && totals.count === 2 && totals.missingKcal === 1, totals);
+  await repo.saveFoodEntry(db, 'u1', { ...oats, kcal: 320, meal: 'lunch' });
+  await repo.saveFoodEntry(db, 'u2', { ...oats, name: 'Hijacked' });
+  foods = await repo.listFoodEntries(db, 'u1');
+  check('editing updates in place, and only for its owner', foods.length === 2 && foods[1].kcal === 320 && foods[1].meal === 'lunch' && foods[1].name === 'Oats', foods);
+  await repo.deleteFoodEntry(db, 'u2', 'fd2');
+  check("another user can't see or delete them", (await repo.listFoodEntries(db, 'u2')).length === 0 && (await repo.listFoodEntries(db, 'u1')).length === 2);
+  await repo.deleteFoodEntry(db, 'u1', 'fd2');
+  check('deleting removes one food', (await repo.listFoodEntries(db, 'u1')).map((f) => f.id).join() === 'fd1');
+  const again = { ...oats, id: 'fd3', name: ' oats ', kcal: 310, createdAt: 3 };
+  check('recent foods list each food once, latest values first, filtered by name', recentFoods([again, apple, oats], '').map((f) => f.id).join() === 'fd3,fd2' && recentFoods([again, apple, oats], 'APP').length === 1);
+  check('day keys use the local day and parse back', dayKey(new Date(2026, 0, 5, 23, 59)) === '2026-01-05' && dayKey(parseDay('2026-03-29')!) === '2026-03-29' && parseDay('2026-02-31') === null && parseDay('x') === null);
+
+  console.log('Common foods');
+  const off = COMMON_FOODS.filter((f) => Math.abs(f.proteinG * 4 + f.carbsG * 4 + f.fatG * 9 - f.kcal) > Math.max(8, f.kcal * 0.15));
+  check('calories fit the macros (4/4/9 kcal per gram, fibre aside)', off.length === 0, off.map((f) => f.name));
+  check('names are unique and every default portion can be calculated', new Set(COMMON_FOODS.map((f) => f.name)).size === COMMON_FOODS.length && COMMON_FOODS.every((f) => nutritionFor(f, f.portion)));
+  const chicken = searchFoods('breast chick', 'Carbs')[0];
+  const c200 = nutritionFor(chicken, '200')!;
+  check('search matches words in any order and values scale with the amount', c200.kcal === 330 && c200.proteinG === 62 && nutritionFor(chicken, '200 g')?.kcal === 330, c200);
+  const bread = searchFoods('bread', 'Carbs')[0];
+  check('pieces also take grams; amounts in another unit are not guessed', nutritionFor(bread, '3 slices')?.kcal === 242 && nutritionFor(bread, '3')?.kcal === 242 && nutritionFor(bread, '100 g')?.kcal === 252 && nutritionFor(bread, '1 cup') === null && nutritionFor(chicken, '1 cup') === null);
+  check('a logged food is linked to its source until its values are changed', sourceFood({ name: chicken.name, amount: '200 g', ...c200 }) === chicken && sourceFood({ name: chicken.name, amount: '200 g', ...c200, kcal: 300 }) === null);
+
+  check('a bare number gets the unit when saved', withUnit(chicken, '180') === '180 g' && withUnit(bread, '3') === '3 slices' && withUnit(bread, '1') === '1 slice' && withUnit(bread, '60 g') === '60 g');
+
+  console.log('Saved meals');
+  const bowl: SavedMeal = {
+    id: 'm1',
+    name: 'Chicken bowl',
+    createdAt: 1,
+    updatedAt: 1,
+    foods: [
+      { id: 'mf1', name: 'Chicken', amount: '150 g', kcal: 248, proteinG: 46.5, carbsG: 0, fatG: 5.4 },
+      { id: 'mf2', name: 'Rice', amount: '200 g', kcal: 260 },
+    ],
+  };
+  await repo.saveSavedMeal(db, 'u1', bowl);
+  let meals = await repo.listSavedMeals(db, 'u1');
+  check('meal round-trips with its foods in order', meals.length === 1 && meals[0].foods.map((f) => f.id).join() === 'mf1,mf2' && meals[0].foods[0].carbsG === 0 && meals[0].foods[1].proteinG === undefined, meals);
+  const logged = entriesFromMeal(meals[0], '2026-04-01', 'lunch', 100);
+  await repo.saveFoodEntries(db, 'u1', logged);
+  await repo.saveSavedMeal(db, 'u1', { ...bowl, name: 'Bowl', foods: [bowl.foods[1]], updatedAt: 2 });
+  meals = await repo.listSavedMeals(db, 'u1');
+  const thatDay = (await repo.listFoodEntries(db, 'u1')).filter((f) => f.day === '2026-04-01');
+  check('editing replaces the foods', meals.length === 1 && meals[0].name === 'Bowl' && meals[0].foods.length === 1, meals);
+  check('days already logged keep every food, in order', thatDay.map((f) => f.name).join() === 'Rice,Chicken' && dayTotals(thatDay).kcal === 508, thatDay);
+  check('logging a meal twice gives separate entries', new Set([...logged, ...entriesFromMeal(bowl, '2026-04-01', 'lunch')].map((f) => f.id)).size === 4);
+  let mealThrew = false;
+  try {
+    await repo.saveFoodEntries(db, 'u1', [{ ...logged[0], id: 'half' }, { ...logged[0], id: 'bad', meal: 'brunch' as never }]);
+  } catch {
+    mealThrew = true;
+  }
+  check('a failed log leaves no half-logged meal', mealThrew && (await count(db, "SELECT COUNT(*) c FROM food_entries WHERE id = 'half'")) === 0);
+  await repo.saveSavedMeal(db, 'u2', { ...bowl, name: 'Hijacked', foods: [] });
+  await repo.deleteSavedMeal(db, 'u2', 'm1');
+  meals = await repo.listSavedMeals(db, 'u1');
+  check("another user can't see, change or delete it", meals[0]?.name === 'Bowl' && meals[0].foods.length === 1 && (await repo.listSavedMeals(db, 'u2')).length === 0, meals);
+  await repo.saveSavedMeal(db, 'u1', { ...bowl, id: 'm2', foods: [{ ...bowl.foods[0], id: 'mf3' }] });
+  await repo.deleteSavedMeal(db, 'u1', 'm2');
+  check('deleting a meal removes its foods', (await count(db, "SELECT COUNT(*) c FROM saved_meal_foods WHERE meal_id = 'm2'")) === 0);
+
   console.log('Transactions');
   const bad = { ...workouts[2], id: 'w-bad', items: [{ ...workouts[2].items[0], id: 'i-bad', mode: 'sideways' as never }] };
   let threw = false;
@@ -221,6 +295,9 @@ async function main() {
     formChecks: await count(db, 'SELECT COUNT(*) c FROM form_checks'),
     formReps: await count(db, 'SELECT COUNT(*) c FROM form_check_reps'),
     items: await count(db, "SELECT COUNT(*) c FROM workout_items i JOIN workouts w ON w.id = i.workout_id WHERE w.user_id = 'u1'"),
+    foods: await count(db, 'SELECT COUNT(*) c FROM food_entries'),
+    savedMeals: await count(db, 'SELECT COUNT(*) c FROM saved_meals'),
+    savedMealFoods: await count(db, 'SELECT COUNT(*) c FROM saved_meal_foods'),
     custom: await count(db, "SELECT COUNT(*) c FROM exercises WHERE user_id = 'u1'"),
   };
   check('removes all of their data', Object.values(left).every((v) => v === 0), left);

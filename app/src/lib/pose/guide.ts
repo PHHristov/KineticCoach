@@ -10,6 +10,11 @@ import { CONFIG as SQUAT } from './squatAnalyzer';
 
 export type GuideView = 'side' | 'front';
 
+/** Equipment drawn behind the figure, in the same coordinates as the image landmarks. */
+export type GuideProp =
+  | { kind: 'line'; a: Point; b: Point; width?: number }
+  | { kind: 'circle'; c: Point; r: number };
+
 export type GuidePhase = {
   label: string;
   /** Spoken when the phase starts. */
@@ -23,12 +28,20 @@ export type Guide = {
   /** Resting position shown between reps. */
   rest: { label: string; sec: number };
   phases: GuidePhase[];
-  /** Joint whose angle is shown live, e.g. "Elbow". */
-  angleLabel: string;
-  /** Key points; each mentions the number the checker looks for. */
+  /** Joint whose angle is shown live, e.g. "Elbow" (guides without a form check show none). */
+  angleLabel?: string;
+  /** Key points; for form-checked exercises each mentions the number the checker looks for. */
   points: { title: string; detail: string }[];
-  frame: (t: number, view: GuideView) => { image: Point[]; world: Point3[] };
-  angle: (world: Point3[]) => number;
+  /** Heading above the points (default: what the form check looks for). */
+  pointsTitle?: string;
+  /** Camera angles offered (default: side and front). */
+  views?: GuideView[];
+  /** Where to draw the floor: 'zero' = at image y 0 (movement guides), 'none' = not at all; default: at the bottom. */
+  floor?: 'zero' | 'none';
+  /** Lines to draw (default: the camera skeleton). Guides that set this draw the head at landmark 0. */
+  connections?: [number, number][];
+  frame: (t: number, view: GuideView) => { image: Point[]; world: Point3[]; props?: GuideProp[] };
+  angle?: (world: Point3[]) => number;
 };
 
 let seed = 1;
