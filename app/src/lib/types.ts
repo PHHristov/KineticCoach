@@ -181,3 +181,34 @@ export interface FormCheckRecord {
   /** Rep counter (left + right = one rep for curls), which can differ from reps.length. */
   count: number;
 }
+
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+/** A food and an amount of it. Nutrition values are for the whole amount; undefined = not known. */
+export interface FoodPortion {
+  id: string;
+  name: string;
+  /** Free text, e.g. "150 g" or "2 slices". */
+  amount: string;
+  kcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
+/** One food the user ate. */
+export interface FoodEntry extends FoodPortion {
+  /** Local calendar day it was eaten, YYYY-MM-DD (so it stays on that day if the time zone changes). */
+  day: string;
+  meal: Meal;
+  createdAt: number;
+}
+
+/** A named group of foods that is logged in one go. Logging copies the foods, so later edits don't change past days. */
+export interface SavedMeal {
+  id: string;
+  name: string;
+  foods: FoodPortion[];
+  createdAt: number;
+  updatedAt: number;
+}

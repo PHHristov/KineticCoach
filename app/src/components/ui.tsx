@@ -96,9 +96,11 @@ type ButtonProps = {
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   big?: boolean;
+  /** Spoken name when the title alone is ambiguous (e.g. "Open" on every card). */
+  accessibilityLabel?: string;
 };
 
-export function Button({ title, onPress, variant = 'primary', disabled, style, big }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', disabled, style, big, accessibilityLabel }: ButtonProps) {
   const t = useTheme();
   const bg =
     variant === 'primary' ? t.primary : variant === 'danger' ? t.danger : variant === 'secondary' ? t.chip : 'transparent';
@@ -106,6 +108,8 @@ export function Button({ title, onPress, variant = 'primary', disabled, style, b
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [

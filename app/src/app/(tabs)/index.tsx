@@ -15,11 +15,12 @@ import {
 } from '../../lib/calendar';
 import { formatDuration } from '../../lib/id';
 import { describeSet, estimateWorkout } from '../../lib/plan';
+import { dayKey, dayTotals } from '../../lib/nutrition';
 import { formatKg, volumeSummary } from '../../lib/stats';
 import { useStore } from '../../lib/store';
 
 export default function HomeScreen() {
-  const { ready, schedule, plans, workouts, history, user } = useStore();
+  const { ready, schedule, plans, workouts, history, user, foodEntries } = useStore();
   const t = useTheme();
   const today = startOfDay(new Date());
   const plan = plans.find((p) => p.id === schedule?.planId);
@@ -34,6 +35,8 @@ export default function HomeScreen() {
   const [selected, setSelected] = useState<Date | null>(null);
   const selectedDate = selected ?? next?.date ?? today;
   const selectedDay = days.find((d) => sameDay(d.date, selectedDate)) ?? planForDay(selectedDate, schedule, plan, workouts, history);
+
+  const food = dayTotals(foodEntries.filter((f) => f.day === dayKey(today)));
 
   const volume = useMemo(() => volumeSummary(history), [history]);
 
@@ -87,6 +90,19 @@ export default function HomeScreen() {
 
         {/* selected day */}
         <DayDetail day={selectedDay} hasPlan={!!plan} />
+
+        <Pressable onPress={() => router.push('/nutrition')} accessibilityRole="button">
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text style={{ fontSize: 28 }}>🍎</Text>
+            <View style={{ flex: 1 }}>
+              <H2>Nutrition</H2>
+              <Body muted style={{ fontSize: 13 }}>
+                {food.count ? `Today: ${Math.round(food.kcal)} kcal · ${food.count} food${food.count === 1 ? '' : 's'}` : 'Nothing logged today. Add what you ate.'}
+              </Body>
+            </View>
+            <Text style={{ color: t.primary, fontWeight: '800' }}>Log food ›</Text>
+          </Card>
+        </Pressable>
 
         <Pressable onPress={() => router.push('/form-check')} accessibilityRole="button">
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

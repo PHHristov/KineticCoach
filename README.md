@@ -24,6 +24,7 @@ This first version covers the app side; sensor-driven coaching comes later.
   - **In a workout**: before the workout starts you choose *Camera on* or *Camera off* (the choice is remembered for next time), and the **📷** button in the player turns it on or off at any point. With the camera on, it counts each rep and fills in the Reps field, gives live cues, and shows what's coming next during rests. Each set's reps are saved to your form-check history. Try it without a camera with `/play/<workout id>?demo=1`.
   - On its own: open it from Home, the Workouts tab, or "📷 Check form" on a squat or curl in a workout. `/form-check?demo=1&exercise=squat|bicep-curl` plays simulated reps without a camera.
 - **Voice commands** (can be turned off): announces each set ("Set 2 of 3. 10 Squat. Go!"), each rest and what comes next, "Halfway" on long sets, "10 seconds" on long rests and a 3-2-1 countdown.
+- **Nutrition**: open it from the card on Home. Log what you ate per day under breakfast, lunch, dinner or snacks, with an optional amount, calories, protein, carbs and fat. Pick from about 40 common foods (chicken, rice, potatoes, broccoli…) and the values (from USDA FoodData Central) are calculated from the amount, or type your own. Shows the day's totals; foods you logged before can be picked again to fill in the form, and you can go back to earlier days. Save foods you eat together as a **meal** (from scratch, or from what you logged) and log them all in one tap.
 - **Sharing**: workouts and whole plans become a link (`/import?code=…`); opening it shows a preview and a button to save it. No server needed. On phones the system share sheet is used.
 - Data is stored on the device (AsyncStorage).
 - **Garmin watch remote** (iPhone app, beta): a Connect IQ watch app (`watch/garmin`) shows the step, timer, reps, form cues and heart rate, and its buttons work the player: START = set done / pause, DOWN = skip, UP = back, menu = +15 s rest or end workout. Link the watch in **Settings → Garmin watch**. Setup steps are below, and watch install steps are in [watch/garmin/README.md](watch/garmin/README.md).
@@ -57,6 +58,8 @@ For app-store builds use EAS: `npx eas-cli@latest build -p ios|android`.
 | `scripts/test-*.ts` | Analyzer tests on simulated squats and curls: `npm run test:pose` |
 | `lib/voice.ts` | Text-to-speech wrapper; future sensor cues will go through it too |
 | `lib/pilates.ts` | Pilates sessions and plans (the exercises are in `lib/exercises.ts`) |
+| `lib/nutrition.ts` | Food log helpers: day keys, totals, recent foods (screens: `app/nutrition.tsx`, `app/food/[id].tsx`, `app/meal/[id].tsx`) |
+| `lib/foods.ts` | Built-in common foods with nutrition values from USDA FoodData Central, and scaling them to an amount |
 | `lib/share.ts` | Encodes and decodes workouts and plans in share links |
 | `lib/store.tsx` | State and on-device storage |
 | `components/` | UI kit, exercise library or picker, progress bar, progress chart |

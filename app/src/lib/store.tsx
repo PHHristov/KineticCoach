@@ -7,7 +7,7 @@ import type { Db } from './db/schema';
 import { BUILT_IN_EXERCISES } from './exercises';
 import { uid } from './id';
 import { samplePlanWithWorkouts, sampleWorkouts } from './samples';
-import type { CompletedSession, Exercise, FormCheckRecord, Plan, Schedule, Settings, UserProfile, Workout } from './types';
+import type { CompletedSession, Exercise, FoodEntry, FormCheckRecord, Plan, SavedMeal, Schedule, Settings, UserProfile, Workout } from './types';
 
 /**
  * App state for the active user, backed by the local SQLite database.
@@ -51,6 +51,17 @@ type Store = {
   saveFormCheck: (fc: FormCheckRecord) => void;
   /** Saved camera form checks, newest first. */
   formChecks: repo.FormCheckSummary[];
+  /** Foods the user logged, newest logged first. */
+  foodEntries: FoodEntry[];
+  /** Adds the entry, or updates it if one with that id exists. */
+  saveFoodEntry: (f: FoodEntry) => void;
+  deleteFoodEntry: (id: string) => void;
+  /** Logs several foods at once (e.g. a saved meal), in the given order. */
+  saveFoodEntries: (fs: FoodEntry[]) => void;
+  /** Meals the user saved, most recently changed first. */
+  savedMeals: SavedMeal[];
+  saveMeal: (m: SavedMeal) => void;
+  deleteMeal: (id: string) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -97,7 +108,7 @@ function persist(task: () => Promise<unknown>, what: string) {
   writes = writes.then(task).catch((e) => console.error(`Could not save ${what}:`, e));
 }
 
-const EMPTY: repo.UserData = { workouts: [], plans: [], schedule: null, history: [], customExercises: [], settings: repo.DEFAULT_SETTINGS, formChecks: [] };
+const EMPTY: repo.UserData = { workouts: [], plans: [], schedule: null, history: [], customExercises: [], settings: repo.DEFAULT_SETTINGS, formChecks: [], foodEntries: [], savedMeals: [] };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const dbRef = useRef<Db | null>(null);
@@ -284,6 +295,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     forUser((db, u) => repo.insertFormCheck(db, u, fc), 'the form check');
   }, []);
 
+  const saveFoodEntry = useCallback((f: FoodEntry) => {
+    setData((d) => ({ ...d, foodEntries: upsert(d.foodEntries, [f]) }));
+    forUser((db, u) => repo.saveFoodEntry(db, u, f), 'the food');
+  }, []);
+
+  const saveFoodEntries = useCallback((fs: FoodEntry[]) => {
+    setData((d) => ({ ...d, foodEntries: upsert(d.foodEntries, fs) }));
+    forUser((db, u) => repo.saveFoodEntries(db, u, fs), 'the meal');
+  }, []);
+
+  const saveMeal = useCallback((m: SavedMeal) => {
+    const next = { ...m, updatedAt: Date.now() };
+    setData((d) => ({ ...d, savedMeals: [next, ...d.savedMeals.filter((x) => x.id !== m.id)] }));
+    forUser((db, u) => repo.saveSavedMeal(db, u, next), 'the saved meal');
+  }, []);
+
+  const deleteMeal = useCallback((id: string) => {
+    setData((d) => ({ ...d, savedMeals: d.savedMeals.filter((m) => m.id !== id) }));
+    forUser((db, u) => repo.deleteSavedMeal(db, u, id), 'the deletion');
+  }, []);
+
+  const deleteFoodEntry = useCallback((id: string) => {
+    setData((d) => ({ ...d, foodEntries: d.foodEntries.filter((f) => f.id !== id) }));
+    forUser((db, u) => repo.deleteFoodEntry(db, u, id), 'the deletion');
+  }, []);
+
   const exercises = useMemo(
     () => [...BUILT_IN_EXERCISES, ...data.customExercises].sort((a, b) => a.name.localeCompare(b.name)),
     [data.customExercises],
@@ -319,10 +356,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSchedule,
       saveFormCheck,
       formChecks: data.formChecks,
+      foodEntries: data.foodEntries,
+      saveFoodEntry,
+      deleteFoodEntry,
+      saveFoodEntries,
+      savedMeals: data.savedMeals,
+      saveMeal,
+      deleteMeal,
     }),
     [ready, error, users, user, picked, createUser, switchUser, updateUser, deleteUser, data, exercises,
       saveWorkout, saveWorkouts, deleteWorkout, addCustomExercise, deleteCustomExercise, updateSettings,
-      logSession, savePlan, deletePlan, setSchedule, saveFormCheck],
+      logSession, savePlan, deletePlan, setSchedule, saveFormCheck, saveFoodEntry, deleteFoodEntry, saveFoodEntries, saveMeal, deleteMeal],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

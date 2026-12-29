@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
 import { Body, Button, Card, Chip, Field, H1, H2, Screen, useTheme } from '../components/ui';
 import { confirm } from '../lib/confirm';
+import { parseOptional } from '../lib/parse';
 import { useStore } from '../lib/store';
 import type { Experience, Goal } from '../lib/types';
 
@@ -20,15 +21,6 @@ const LEVELS: { id: Experience; label: string }[] = [
   { id: 'intermediate', label: 'Intermediate' },
   { id: 'advanced', label: 'Advanced' },
 ];
-
-/** Parses an optional number field; empty → undefined, out of range → error text. */
-function parseOptional(text: string, min: number, max: number): { value?: number; error?: string } {
-  const t = text.trim().replace(',', '.');
-  if (!t) return {};
-  const v = Number(t);
-  if (!Number.isFinite(v) || v < min || v > max) return { error: `Enter a number between ${min} and ${max}` };
-  return { value: v };
-}
 
 /** Create a profile (id = "new") or edit an existing one. */
 export default function ProfileEditScreen() {
@@ -87,7 +79,7 @@ export default function ProfileEditScreen() {
     if (!existing) return;
     const ok = await confirm(
       `Delete ${existing.name}?`,
-      `This permanently deletes ${existing.name}'s workouts, plans, schedule, workout history and form checks from this device. It can't be undone.`,
+      `This permanently deletes ${existing.name}'s workouts, plans, schedule, workout history, form checks, food log and saved meals from this device. It can't be undone.`,
       'Delete',
     );
     if (!ok) return;

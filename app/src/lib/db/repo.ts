@@ -4,9 +4,12 @@ import type {
   Exercise,
   ExerciseCategory,
   ExerciseMode,
+  FoodEntry,
   FormCheckRecord,
   LoggedSet,
+  Meal,
   Plan,
+  SavedMeal,
   Schedule,
   Settings,
   UserProfile,
@@ -554,6 +557,139 @@ export async function listFormChecks(db: Db, userId: string): Promise<FormCheckS
   return rows.map((r) => ({ id: r.id, exercise: r.exercise, finishedAt: r.finished_at, reps: r.reps, avgScore: r.avg_score }));
 }
 
+/* ---------------- food log ---------------- */
+
+type FoodRow = {
+  id: string;
+  day: string;
+  meal: string;
+  name: string;
+  amount: string;
+  kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  created_at: number;
+};
+
+/** Newest logged first. */
+export async function listFoodEntries(db: Db, userId: string): Promise<FoodEntry[]> {
+  const rows = await db.getAllAsync<FoodRow>('SELECT * FROM food_entries WHERE user_id = ? ORDER BY created_at DESC', userId);
+  return rows.map((r) => ({
+    id: r.id,
+    day: r.day,
+    meal: r.meal as Meal,
+    name: r.name,
+    amount: r.amount,
+    kcal: r.kcal ?? undefined,
+    proteinG: r.protein_g ?? undefined,
+    carbsG: r.carbs_g ?? undefined,
+    fatG: r.fat_g ?? undefined,
+    createdAt: r.created_at,
+  }));
+}
+
+/** Saves several entries together: all of them or, on a failure, none. */
+export async function saveFoodEntries(db: Db, userId: string, entries: FoodEntry[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const f of entries) await saveFoodEntry(db, userId, f);
+  });
+}
+
+/** Inserts or updates one entry. */
+export async function saveFoodEntry(db: Db, userId: string, f: FoodEntry): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO food_entries (id, user_id, day, meal, name, amount, kcal, protein_g, carbs_g, fat_g, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET day = excluded.day, meal = excluded.meal, name = excluded.name, amount = excluded.amount,
+       kcal = excluded.kcal, protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g
+     WHERE food_entries.user_id = excluded.user_id`,
+    f.id,
+    userId,
+    f.day,
+    f.meal,
+    f.name,
+    f.amount,
+    n(f.kcal),
+    n(f.proteinG),
+    n(f.carbsG),
+    n(f.fatG),
+    f.createdAt,
+  );
+}
+
+export async function deleteFoodEntry(db: Db, userId: string, id: string): Promise<void> {
+  await db.runAsync('DELETE FROM food_entries WHERE id = ? AND user_id = ?', id, userId);
+}
+
+/* ---------------- saved meals ---------------- */
+
+type SavedMealRow = { id: string; name: string; created_at: number; updated_at: number };
+type SavedMealFoodRow = Omit<FoodRow, 'day' | 'meal' | 'created_at'> & { meal_id: string };
+
+/** Most recently changed first, foods in order. */
+export async function listSavedMeals(db: Db, userId: string): Promise<SavedMeal[]> {
+  const rows = await db.getAllAsync<SavedMealRow>('SELECT * FROM saved_meals WHERE user_id = ? ORDER BY updated_at DESC', userId);
+  const foods = await db.getAllAsync<SavedMealFoodRow>(
+    'SELECT f.* FROM saved_meal_foods f JOIN saved_meals m ON m.id = f.meal_id WHERE m.user_id = ? ORDER BY f.meal_id, f.position',
+    userId,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    foods: foods
+      .filter((f) => f.meal_id === r.id)
+      .map((f) => ({
+        id: f.id,
+        name: f.name,
+        amount: f.amount,
+        kcal: f.kcal ?? undefined,
+        proteinG: f.protein_g ?? undefined,
+        carbsG: f.carbs_g ?? undefined,
+        fatG: f.fat_g ?? undefined,
+      })),
+  }));
+}
+
+/** Inserts or replaces a meal and its foods. */
+export async function saveSavedMeal(db: Db, userId: string, m: SavedMeal): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const saved = await db.runAsync(
+      `INSERT INTO saved_meals (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at
+       WHERE saved_meals.user_id = excluded.user_id`,
+      m.id,
+      userId,
+      m.name,
+      m.createdAt,
+      m.updatedAt,
+    );
+    if (saved.changes === 0) return; // someone else's meal
+    await db.runAsync('DELETE FROM saved_meal_foods WHERE meal_id = ?', m.id);
+    let position = 0;
+    for (const f of m.foods) {
+      await db.runAsync(
+        `INSERT INTO saved_meal_foods (id, meal_id, position, name, amount, kcal, protein_g, carbs_g, fat_g) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        f.id,
+        m.id,
+        position++,
+        f.name,
+        f.amount,
+        n(f.kcal),
+        n(f.proteinG),
+        n(f.carbsG),
+        n(f.fatG),
+      );
+    }
+  });
+}
+
+export async function deleteSavedMeal(db: Db, userId: string, id: string): Promise<void> {
+  await db.runAsync('DELETE FROM saved_meals WHERE id = ? AND user_id = ?', id, userId);
+}
+
 /* ---------------- everything for one user ---------------- */
 
 export type UserData = {
@@ -564,10 +700,12 @@ export type UserData = {
   customExercises: Exercise[];
   settings: Settings;
   formChecks: FormCheckSummary[];
+  foodEntries: FoodEntry[];
+  savedMeals: SavedMeal[];
 };
 
 export async function loadUserData(db: Db, userId: string): Promise<UserData> {
-  const [workouts, plans, schedule, history, customExercises, settings, formChecks] = [
+  const [workouts, plans, schedule, history, customExercises, settings, formChecks, foodEntries, savedMeals] = [
     await listWorkouts(db, userId),
     await listPlans(db, userId),
     await getSchedule(db, userId),
@@ -575,6 +713,8 @@ export async function loadUserData(db: Db, userId: string): Promise<UserData> {
     await listCustomExercises(db, userId),
     await getSettings(db, userId),
     await listFormChecks(db, userId),
+    await listFoodEntries(db, userId),
+    await listSavedMeals(db, userId),
   ];
-  return { workouts, plans, schedule, history, customExercises, settings, formChecks };
+  return { workouts, plans, schedule, history, customExercises, settings, formChecks, foodEntries, savedMeals };
 }
