@@ -156,7 +156,7 @@ function DayCell({
   onPress: () => void;
 }) {
   const t = useTheme();
-  const dot = day.done ? '#12B76A' : day.workout ? (isPast ? t.muted : t.primary) : day.sessions.length ? '#12B76A' : null;
+  const dot = day.done || (isPast && day.sessions.length) ? '#12B76A' : day.workout ? (isPast ? t.muted : t.primary) : day.sessions.length ? '#12B76A' : null;
   const label = `${day.date.toDateString()}${day.workout ? `, ${day.workout.name}${day.done ? ', done' : ''}` : ', rest day'}`;
   return (
     <Pressable
@@ -216,6 +216,8 @@ function DayDetail({ day, hasPlan }: { day: DayPlan; hasPlan: boolean }) {
   const w = day.workout;
   const est = estimateWorkout(w);
   const isPast = day.date < startOfDay(new Date());
+  // Other workouts finished that day (e.g. a Pilates session on a plan day).
+  const extra = day.sessions.filter((s) => s.workoutId !== w.id);
   return (
     <Card>
       <Text style={{ color: day.done ? '#12B76A' : t.primary, fontWeight: '800', fontSize: 12 }}>
@@ -226,6 +228,9 @@ function DayDetail({ day, hasPlan }: { day: DayPlan; hasPlan: boolean }) {
       <Body muted>
         {w.items.length} exercises · {est.sets} sets · ~{formatDuration(est.totalSec)}
       </Body>
+      {extra.length ? (
+        <Body style={{ fontSize: 14, color: '#12B76A', fontWeight: '700' }}>Also done ✓ {extra.map((s) => s.workoutName).join(', ')}</Body>
+      ) : null}
       {day.partial ? (
         <Body style={{ fontSize: 14 }}>
           Ended early: {day.partial.completedSets} of {day.partial.totalSets} sets logged.

@@ -9,6 +9,7 @@ import { ExercisesLeft, SetProgressBar } from '../../components/WorkoutProgress'
 import { ExerciseGuide } from '../../components/pose/ExerciseGuide';
 import { WorkoutFormCheck } from '../../components/pose/WorkoutFormCheck';
 import { confirm } from '../../lib/confirm';
+import { isBodyweight } from '../../lib/exercises';
 import { formatDuration, uid } from '../../lib/id';
 import { buildSteps, type Step } from '../../lib/plan';
 import { formExerciseFor, howToFor } from '../../lib/pose/exercises';
@@ -75,6 +76,8 @@ export default function Player() {
   const logged = useRef(new Map<number, LoggedSet>());
   /** What the user entered for the current set. */
   const [entry, setEntry] = useState({ reps: 0, weightKg: 0 });
+  /** Weight control opened on a body-weight exercise ("+ Add weight"). */
+  const [addWeight, setAddWeight] = useState(false);
   /** Reps the camera counted in the current set; kept here so turning the camera off and on doesn't reset it. */
   const cameraReps = useRef({ index: -1, n: 0 });
   const [cameraRepCount, setCameraRepCount] = useState(0);
@@ -85,6 +88,9 @@ export default function Player() {
   const elapsed = ((pausedAt ?? now) - stepStart) / 1000;
   const duration = step && step.kind !== 'work' ? step.durationSec + extraSec : step?.durationSec;
   const remaining = duration !== undefined ? Math.max(0, duration - elapsed) : undefined;
+  // Body-weight moves hide the weight control unless a weight is set or asked for.
+  const showWeight =
+    step?.kind === 'work' && (!isBodyweight(step.item.exerciseId) || step.item.weightKg > 0 || entry.weightKg > 0 || addWeight);
 
   useEffect(() => {
     setVoiceEnabled(voiceOn);
@@ -126,10 +132,11 @@ export default function Player() {
   useEffect(() => {
     cameraReps.current = { index, n: 0 }; // a new (or redone) set counts from zero
     setCameraRepCount(0);
+    setAddWeight(false);
     if (!step || step.kind !== 'work') return;
     const again = logged.current.get(index);
     if (again) {
-      setEntry({ reps: again.reps, weightKg: again.weightKg });
+      setEntry({ reps: Math.max(1, again.reps), weightKg: again.weightKg });
       return;
     }
     let prev: LoggedSet | undefined;
@@ -137,7 +144,7 @@ export default function Player() {
       const s = steps[k];
       if (k < index && s?.kind === 'work' && s.itemIndex === step.itemIndex) prev = set;
     }
-    setEntry({ reps: prev?.reps ?? step.item.reps, weightKg: prev?.weightKg ?? step.item.weightKg });
+    setEntry({ reps: Math.max(1, prev?.reps ?? step.item.reps), weightKg: prev?.weightKg ?? step.item.weightKg });
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const recordStep = useCallback(
@@ -146,7 +153,7 @@ export default function Player() {
       const spent = Math.max(0, elapsed);
       if (step.kind === 'work') {
         stats.current.workSec += spent;
-        if (completed) {
+        if (completed && (step.item.mode !== 'reps' || entry.reps >= 1)) {
           logged.current.set(index, {
             exerciseId: step.item.exerciseId,
             exerciseName: step.item.exerciseName,
@@ -317,8 +324,8 @@ export default function Player() {
     onHeartRate: (bpm) => setHeartRate({ bpm, at: Date.now() }),
     onSetLog: (weightKg, reps) => {
       if (step?.kind !== 'work') return;
-      const clamp = (n: number) => Math.min(1000, Math.max(0, n));
-      setEntry((e) => ({ weightKg: clamp(weightKg), reps: step.item.mode === 'reps' && reps >= 0 ? clamp(Math.round(reps)) : e.reps }));
+      const clamp = (n: number, min = 0) => Math.min(1000, Math.max(min, n));
+      setEntry((e) => ({ weightKg: clamp(weightKg), reps: step.item.mode === 'reps' && reps >= 0 ? clamp(Math.round(reps), 1) : e.reps }));
     },
     onCommand: (cmd: WatchCommand) => {
       if (!step || finished) return;
@@ -491,20 +498,27 @@ export default function Player() {
               ) : (
                 <Text style={[big.timer, c && small.timer]} accessibilityLiveRegion="polite">{formatDuration(Math.ceil(remaining ?? 0))}</Text>
               )}
-              <View style={{ flexDirection: 'row', gap: 12, marginTop: c ? 2 : 6 }}>
-                <SetInput
-                  label="Weight"
-                  unit="kg"
-                  value={entry.weightKg}
-                  step={2.5}
-                  max={1000}
-                  compact={c}
-                  onChange={(weightKg) => setEntry((e) => ({ ...e, weightKg }))}
-                />
+              <View style={{ flexDirection: 'row', gap: 12, marginTop: c ? 2 : 6, alignItems: 'flex-end' }}>
+                {showWeight ? (
+                  <SetInput
+                    label="Weight"
+                    unit="kg"
+                    value={entry.weightKg}
+                    step={2.5}
+                    max={1000}
+                    compact={c}
+                    onChange={(weightKg) => setEntry((e) => ({ ...e, weightKg }))}
+                  />
+                ) : null}
                 {step.item.mode === 'reps' ? (
-                  <SetInput label="Reps" value={entry.reps} step={1} max={1000} compact={c} onChange={(reps) => setEntry((e) => ({ ...e, reps }))} />
+                  <SetInput label="Reps" value={entry.reps} step={1} min={1} max={1000} compact={c} onChange={(reps) => setEntry((e) => ({ ...e, reps }))} />
                 ) : null}
               </View>
+              {showWeight ? null : (
+                <Pressable onPress={() => setAddWeight(true)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={[pill, { marginTop: c ? 2 : 8 }]}>+ Add weight</Text>
+                </Pressable>
+              )}
             </>
           ) : (
             <>
@@ -661,6 +675,7 @@ function SetInput({
   unit,
   value,
   step,
+  min = 0,
   max,
   compact,
   onChange,
@@ -669,11 +684,12 @@ function SetInput({
   unit?: string;
   value: number;
   step: number;
+  min?: number;
   max: number;
   compact?: boolean;
   onChange: (n: number) => void;
 }) {
-  const set = (n: number) => onChange(Math.round(Math.min(max, Math.max(0, n)) * 100) / 100);
+  const set = (n: number) => onChange(Math.round(Math.min(max, Math.max(min, n)) * 100) / 100);
   const btn = { width: 44, height: compact ? 42 : 52, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>

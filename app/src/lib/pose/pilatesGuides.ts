@@ -1,6 +1,7 @@
 import type { Guide } from './guide';
 import { L } from './landmarks';
 import { movementGuide, type Pose } from './movement';
+import { PILATES_MAT_GUIDES } from './pilatesMatGuides';
 
 /**
  * Animated guides for the Pilates Basics session. Each is a few key poses; the figure moves
@@ -191,4 +192,5 @@ export const MOVEMENT_GUIDES: Record<string, Guide> = {
   clam,
   'spine-stretch-forward': spineStretch,
   mermaid,
+  ...PILATES_MAT_GUIDES,
 };

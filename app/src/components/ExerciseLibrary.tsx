@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { confirm } from '../lib/confirm';
+import { howToFor } from '../lib/pose/exercises';
+import { setVoiceEnabled } from '../lib/voice';
 import { useStore } from '../lib/store';
 import { CATEGORIES, type Exercise, type ExerciseCategory, type ExerciseMode } from '../lib/types';
+import { ExerciseGuide } from './pose/ExerciseGuide';
 import { Body, Button, Card, Chip, Field, H2, useTheme } from './ui';
 
 /**
@@ -10,11 +13,13 @@ import { Body, Button, Card, Chip, Field, H2, useTheme } from './ui';
  * With `onPick` it acts as a picker; without it, it is the library browser.
  */
 export function ExerciseLibrary({ onPick }: { onPick?: (e: Exercise) => void }) {
-  const { exercises, addCustomExercise, deleteCustomExercise } = useStore();
+  const { exercises, settings, addCustomExercise, deleteCustomExercise } = useStore();
   const t = useTheme();
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<ExerciseCategory | null>(null);
   const [creating, setCreating] = useState(false);
+  const [watching, setWatching] = useState<Exercise | null>(null);
+  const watchingGuide = watching ? howToFor(watching.id) : undefined;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -24,6 +29,7 @@ export function ExerciseLibrary({ onPick }: { onPick?: (e: Exercise) => void }) 
   }, [exercises, query, cat]);
 
   return (
+    <>
     <FlatList
       data={filtered}
       keyExtractor={(e) => e.id}
@@ -75,6 +81,8 @@ export function ExerciseLibrary({ onPick }: { onPick?: (e: Exercise) => void }) 
             </View>
             {onPick ? (
               <Text style={{ color: t.primary, fontSize: 24, fontWeight: '700' }}>+</Text>
+            ) : howToFor(item.id) ? (
+              <Button title="▶ How to" variant="secondary" onPress={() => setWatching(item)} accessibilityLabel={`How to do ${item.name}`} />
             ) : item.custom ? (
               <Button
                 title="Delete"
@@ -90,6 +98,21 @@ export function ExerciseLibrary({ onPick }: { onPick?: (e: Exercise) => void }) 
         </Pressable>
       )}
     />
+    {watching && watchingGuide ? (
+      <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setWatching(null)}>
+        <ExerciseGuide
+          name={watching.name}
+          guide={watchingGuide.guide}
+          joint={watchingGuide.joint}
+          voice={settings.voiceEnabled}
+          onClose={() => {
+            setWatching(null);
+            setVoiceEnabled(settings.voiceEnabled);
+          }}
+        />
+      </Modal>
+    ) : null}
+    </>
   );
 }
 

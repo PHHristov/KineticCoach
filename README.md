@@ -10,10 +10,12 @@ This first version covers the app side; sensor-driven coaching comes later.
 
 - **Exercise library**: 30+ built-in exercises with search and category filters, plus your own custom exercises.
 - **Workout builder**: pick exercises, then set sets, reps or duration, weight, **rest between sets** and **rest after each exercise**. Reorder or remove exercises. Shows the estimated total time and rest time.
-- **Navigation**: a bottom tab bar (Home, Workouts, Plans, Pilates, Progress, Settings), plus a home icon in the header of every inner screen.
+- **Navigation**: a bottom tab bar (Home, Workouts, Plans, Pilates, Yoga, Progress, Settings), plus a home icon in the header of every inner screen.
 - **Home**: weight lifted this week and overall, a two-week calendar of upcoming workouts (scheduled, done, missed) and a short preview of the selected day's workout with a Start button.
 - **Plans**: a plan is an ordered list of workouts, one per training day; a 4-workout plan is 4 days a week. When you start a plan you pick exactly that many weekdays, and the workouts are assigned to them in order. A 4-day Upper/Lower split is included.
 - **Pilates**: its own tab with 24 mat Pilates exercises (tap one for how to do it), six ready-made sessions from beginner to advanced, and two weekly plans (3 and 4 days). Adding a session or plan saves your own copy.
+- **Animated demos** (▶ How to) for every built-in exercise, in the library, workouts and the player.
+- **Yoga**: its own tab with 28 poses, six sessions from beginner to advanced (basics, morning, bedtime, hips and hamstrings, warrior flow, power yoga) and two weekly plans (3 and 4 days). Poses are held for time; one-sided poses have a set for each side.
 - **Workout player**: get-ready countdown, then work and rest phases that move on by themselves. Timed sets count down; rep sets wait for **✓ Set done**. You can pause, go back, skip, or add 15 s to a rest. The screen stays on. A segmented progress bar shows the exact set you're on and which exercises are left.
 - **Set logging**: enter the weight and reps you actually did for every set. The next set starts with the same values. If you end a workout early, the sets you logged are kept, but the day isn't ticked off.
 - **Progress**: every exercise you've done, with a trend badge. Each exercise has a chart and a comparison with about three weeks earlier ("3 weeks ago you did 100 kg, now 110 kg (+10 %). Good progress!"), plus best weight, estimated 1-rep max and total lifted.
@@ -47,7 +49,7 @@ For app-store builds use EAS: `npx eas-cli@latest build -p ios|android`.
 
 | Path | Purpose |
 | --- | --- |
-| `app/(tabs)/` | Tab screens: Home (`index`), Workouts, Plans, Pilates, Progress, Settings |
+| `app/(tabs)/` | Tab screens: Home (`index`), Workouts, Plans, Pilates, Yoga, Progress, Settings |
 | `app/` | Other screens (Expo Router): `workout/[id]`, `edit/[id]`, `play/[id]`, `plan/[id]`, `plan-edit/[id]`, `exercise/[id]`, exercises, import |
 | `lib/types.ts` | Data model: Exercise, Workout, Plan, Schedule, LoggedSet, CompletedSession, Settings |
 | `lib/plan.ts` | Turns a workout into the ordered list of work, rest and prep steps the player walks through |
@@ -58,6 +60,7 @@ For app-store builds use EAS: `npx eas-cli@latest build -p ios|android`.
 | `scripts/test-*.ts` | Analyzer tests on simulated squats and curls: `npm run test:pose` |
 | `lib/voice.ts` | Text-to-speech wrapper; future sensor cues will go through it too |
 | `lib/pilates.ts` | Pilates sessions and plans (the exercises are in `lib/exercises.ts`) |
+| `lib/yoga.ts` | Yoga sessions and plans; `lib/mat.ts` holds the helpers it shares with Pilates, `components/MatTab.tsx` the shared tab screen |
 | `lib/nutrition.ts` | Food log helpers: day keys, totals, recent foods (screens: `app/nutrition.tsx`, `app/food/[id].tsx`, `app/meal/[id].tsx`) |
 | `lib/foods.ts` | Built-in common foods with nutrition values from USDA FoodData Central, and scaling them to an amount |
 | `lib/share.ts` | Encodes and decodes workouts and plans in share links |

@@ -40,7 +40,8 @@
     "typecheck": "tsc --noEmit",
     "test:pose": "tsx scripts/test-squat.ts && tsx scripts/test-curl.ts && tsx scripts/test-guide.ts",
     "test:db": "tsx scripts/test-db.ts",
-    "test": "npm run -s test:pose && npm run -s test:db"
+    "test:data": "tsx scripts/test-data.ts",
+    "test": "npm run -s test:pose && npm run -s test:db && npm run -s test:data"
   },
   "private": true
 }

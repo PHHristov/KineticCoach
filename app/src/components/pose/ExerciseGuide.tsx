@@ -196,9 +196,12 @@ export function ExerciseGuide({
             return (
               <View key={i} style={{ flex: s.sec / total, gap: 4 }}>
                 <View style={{ height: 8, borderRadius: 4, backgroundColor: active ? GREEN : 'rgba(255,255,255,0.18)' }} />
-                <Text style={{ color: active ? GREEN : '#fff', opacity: active ? 1 : 0.6, fontSize: 11, fontWeight: '700' }} numberOfLines={2}>
-                  {s.label}
-                </Text>
+                {/* Long flows have too many steps to label; the current one is shown above. */}
+                {segs.length <= 8 ? (
+                  <Text style={{ color: active ? GREEN : '#fff', opacity: active ? 1 : 0.6, fontSize: 11, fontWeight: '700' }} numberOfLines={2}>
+                    {s.label}
+                  </Text>
+                ) : null}
               </View>
             );
           })}

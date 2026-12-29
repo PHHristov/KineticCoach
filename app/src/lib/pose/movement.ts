@@ -237,6 +237,8 @@ export type MovePhase = GuidePhase & {
   to?: Pose;
   /** Arm pumps during the phase (The Hundred): degrees up and down, pumps per second. */
   pump?: { deg: number; perSec: number };
+  /** Landmark that stays put during this phase, when it isn't the guide's (stepping between hands and feet in a flow). */
+  anchor?: number;
 };
 
 /** Equipment in world coordinates (metres, after the body is placed). */
@@ -344,9 +346,19 @@ export function movementGuide(spec: MoveSpec): Guide {
   const fixed = startPlaced[spec.anchor];
   const total = spec.rest.sec + spec.phases.reduce((n, p) => n + p.sec, 0);
 
-  const poseAt = (t: number): Pose => {
+  // Which landmark each phase holds in place, and where: it stays where the previous phase left it.
+  const rested = { anchor: spec.anchor, x: anchorX };
+  const holds: { anchor: number; x: number }[] = [];
+  spec.phases.forEach((ph, i) => {
+    const before = holds[i - 1] ?? rested;
+    const anchor = ph.anchor ?? spec.anchor;
+    const x = anchor === before.anchor ? before.x : placeOnFloor(poseLandmarks(starts[i]), before.x, before.anchor)[anchor].x;
+    holds.push({ anchor, x });
+  });
+
+  const poseAt = (t: number): { pose: Pose; hold: { anchor: number; x: number } } => {
     let local = t % total;
-    if (local < spec.rest.sec) return spec.start;
+    if (local < spec.rest.sec) return { pose: spec.start, hold: rested };
     local -= spec.rest.sec;
     for (let i = 0; i < spec.phases.length; i++) {
       const ph = spec.phases[i];
@@ -359,11 +371,11 @@ export function movementGuide(spec: MoveSpec): Guide {
           const [rf, ra] = pair(pose.rArm);
           pose = { ...pose, lArm: [lf + d, la], rArm: [rf + d, ra] };
         }
-        return pose;
+        return { pose, hold: holds[i] };
       }
       local -= ph.sec;
     }
-    return spec.start;
+    return { pose: spec.start, hold: rested };
   };
 
   return {
@@ -376,9 +388,9 @@ export function movementGuide(spec: MoveSpec): Guide {
     // Seen from above, a floor line would cut through the figure.
     floor: spec.tilt ? 'none' : 'zero',
     frame: (t, view) => {
-      const pose = poseAt(t);
+      const { pose, hold } = poseAt(t);
       const raw = poseLandmarks(pose);
-      const world = spec.place === 'hang' ? placeHanging(raw, fixed, spec.anchor) : placeOnFloor(raw, anchorX, spec.anchor, pose.air ?? 0);
+      const world = spec.place === 'hang' ? placeHanging(raw, fixed, spec.anchor) : placeOnFloor(raw, hold.x, hold.anchor, pose.air ?? 0);
       const e = rad(spec.tilt ?? 0);
       const hipX = world[L.leftHip].x;
       const project = (p: Point3): Point => {

@@ -55,7 +55,10 @@ export default function SettingsScreen() {
             value={settings.countdownBeeps}
             onChange={(countdownBeeps) => updateSettings({ countdownBeeps })}
           />
-          <Stepper label="Get ready time" suffix="s" step={5} min={0} max={60} value={settings.prepSec} onChange={(prepSec) => updateSettings({ prepSec })} />
+          {/* In a row: Stepper's flexBasis is a width there, not a 140 px height. */}
+          <View style={{ flexDirection: 'row' }}>
+            <Stepper label="Get ready time" suffix="s" step={5} min={0} max={60} value={settings.prepSec} onChange={(prepSec) => updateSettings({ prepSec })} />
+          </View>
           <Button
             title="Test voice"
             variant="secondary"

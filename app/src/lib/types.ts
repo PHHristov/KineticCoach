@@ -7,7 +7,8 @@ export type ExerciseCategory =
   | 'Full body'
   | 'Cardio'
   | 'Mobility'
-  | 'Pilates';
+  | 'Pilates'
+  | 'Yoga';
 
 export const CATEGORIES: ExerciseCategory[] = [
   'Upper body',
@@ -17,6 +18,7 @@ export const CATEGORIES: ExerciseCategory[] = [
   'Cardio',
   'Mobility',
   'Pilates',
+  'Yoga',
 ];
 
 export interface Exercise {
@@ -30,8 +32,8 @@ export interface Exercise {
   custom?: boolean;
 }
 
-export type WorkoutType = 'HIIT' | 'Strength' | 'Bodyweight' | 'Mobility' | 'Pilates' | 'Custom';
-export const WORKOUT_TYPES: WorkoutType[] = ['HIIT', 'Strength', 'Bodyweight', 'Mobility', 'Pilates', 'Custom'];
+export type WorkoutType = 'HIIT' | 'Strength' | 'Bodyweight' | 'Mobility' | 'Pilates' | 'Yoga' | 'Custom';
+export const WORKOUT_TYPES: WorkoutType[] = ['HIIT', 'Strength', 'Bodyweight', 'Mobility', 'Pilates', 'Yoga', 'Custom'];
 
 /** One exercise inside a workout, with its set scheme and rest periods. */
 export interface WorkoutItem {
@@ -134,7 +136,7 @@ export interface Plan {
 /** The plan the user follows and the weekdays they train on. */
 export interface Schedule {
   planId: string;
-  /** Weekdays, 0 = Monday … 6 = Sunday, sorted. days[i] runs plan.workoutIds[i]. */
+  /** Weekdays, 0 = Monday … 6 = Sunday, sorted. Workouts run in order from the first of these on or after startedAt (see trainingDayOrder). */
   days: number[];
   startedAt: number;
 }

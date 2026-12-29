@@ -1,56 +1,18 @@
 import { BUILT_IN_EXERCISES } from './exercises';
-import { uid } from './id';
-import type { Exercise, Plan, Workout, WorkoutItem } from './types';
+import { matMove, matPlan, matWorkout, type MatSession } from './mat';
+import type { Exercise, WorkoutItem } from './types';
 
 /**
- * Ready-made mat Pilates sessions and plans. Like the other templates, `build()` returns fresh
- * copies with new ids, so each profile (and each "add again") gets its own workouts.
- *
+ * Ready-made mat Pilates sessions and plans.
  * Pilates moves flow into each other, so rests are short: 15 s between sets and exercises.
  */
 
 export const PILATES_EXERCISES: Exercise[] = BUILT_IN_EXERCISES.filter((e) => e.category === 'Pilates');
 
-const exercise = (id: string) => {
-  const e = BUILT_IN_EXERCISES.find((x) => x.id === id);
-  if (!e) throw new Error(`Unknown exercise in Pilates session: ${id}`);
-  return e;
-};
+const move = (id: string, sets: number, n: number, rest = 15) => matMove(id, sets, n, rest);
+const session = (name: string, description: string, items: WorkoutItem[]) => matWorkout('Pilates', name, description, items);
 
-/** `n` is reps for rep exercises and seconds for timed ones. */
-function move(id: string, sets: number, n: number, rest = 15): WorkoutItem {
-  const e = exercise(id);
-  return {
-    id: uid(),
-    exerciseId: id,
-    exerciseName: e.name,
-    mode: e.defaultMode,
-    sets,
-    reps: e.defaultMode === 'reps' ? n : 10,
-    durationSec: e.defaultMode === 'time' ? n : 30,
-    weightKg: 0,
-    restBetweenSetsSec: rest,
-    restAfterSec: rest,
-  };
-}
-
-function session(name: string, description: string, items: WorkoutItem[]): Workout {
-  const now = Date.now();
-  const fixed = items.map((it, i) => (i === items.length - 1 ? { ...it, restAfterSec: 0 } : it));
-  return { id: uid(), name, description, type: 'Pilates', author: 'KineticCoach', items: fixed, createdAt: now, updatedAt: now };
-}
-
-export type PilatesLevel = 'Beginner' | 'Intermediate' | 'Advanced';
-
-export type PilatesSession = {
-  id: string;
-  name: string;
-  level: PilatesLevel;
-  summary: string;
-  build: () => Workout;
-};
-
-export const PILATES_SESSIONS: PilatesSession[] = [
+export const PILATES_SESSIONS: MatSession[] = [
   {
     id: 'pilates-basics',
     name: 'Pilates Basics',
@@ -167,30 +129,18 @@ export const PILATES_SESSIONS: PilatesSession[] = [
   },
 ];
 
-function sessionById(id: string) {
-  const s = PILATES_SESSIONS.find((x) => x.id === id);
-  if (!s) throw new Error(`Unknown Pilates session: ${id}`);
-  return s.build();
-}
-
-function plan(name: string, description: string, workouts: Workout[]): { plan: Plan; workouts: Workout[] } {
-  const now = Date.now();
-  return {
-    workouts,
-    plan: { id: uid(), name, description, author: 'KineticCoach', workoutIds: workouts.map((w) => w.id), createdAt: now, updatedAt: now },
-  };
-}
-
 export const pilatesBeginnerPlan = () =>
-  plan(
+  matPlan(
     'Pilates Beginner (3 days)',
     'Three short mat sessions a week: basics, back health and core. Focus on slow, controlled movement and steady breathing before adding reps.',
-    ['pilates-basics', 'pilates-healthy-back', 'pilates-core-burn'].map(sessionById),
+    PILATES_SESSIONS,
+    ['pilates-basics', 'pilates-healthy-back', 'pilates-core-burn'],
   );
 
 export const pilatesProgressPlan = () =>
-  plan(
+  matPlan(
     'Pilates Progression (4 days)',
     'Four sessions a week for when the basics feel easy: the classical mat flow, lower body, core and the advanced mat.',
-    ['pilates-classical-mat', 'pilates-lower-body', 'pilates-core-burn', 'pilates-advanced-mat'].map(sessionById),
+    PILATES_SESSIONS,
+    ['pilates-classical-mat', 'pilates-lower-body', 'pilates-core-burn', 'pilates-advanced-mat'],
   );

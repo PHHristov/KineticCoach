@@ -1,6 +1,7 @@
 import { BUILT_IN_EXERCISES } from './exercises';
 import { uid } from './id';
 import { pilatesBeginnerPlan, pilatesProgressPlan } from './pilates';
+import { yogaBeginnerPlan, yogaProgressPlan } from './yoga';
 import { samplePlanWithWorkouts } from './samples';
 import type { ActiveRest, Plan, Workout, WorkoutItem } from './types';
 
@@ -13,8 +14,8 @@ export type PlanTemplate = {
   name: string;
   summary: string;
   daysPerWeek: number;
-  /** Pilates plans are also listed on the Pilates tab. */
-  kind?: 'pilates';
+  /** Pilates and yoga plans are also listed on their own tabs. */
+  kind?: 'pilates' | 'yoga';
   build: () => { plan: Plan; workouts: Workout[] };
 };
 
@@ -144,5 +145,21 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     daysPerWeek: 4,
     kind: 'pilates',
     build: pilatesProgressPlan,
+  },
+  {
+    id: 'yoga-beginner-3',
+    name: 'Yoga Beginner (3 days)',
+    summary: 'The basic poses, a morning flow and an evening wind-down. Gentle and unhurried.',
+    daysPerWeek: 3,
+    kind: 'yoga',
+    build: yogaBeginnerPlan,
+  },
+  {
+    id: 'yoga-progress-4',
+    name: 'Yoga Progression (4 days)',
+    summary: 'Standing strength, hips and hamstrings, power yoga and a slow recovery session.',
+    daysPerWeek: 4,
+    kind: 'yoga',
+    build: yogaProgressPlan,
   },
 ];

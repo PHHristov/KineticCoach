@@ -15,6 +15,15 @@ function icon(name: IconName, active: IconName) {
   );
 }
 
+/** Seven tabs are a tight fit: labels may use the item's 5 px side padding, so "Workouts" isn't cut on a small phone. */
+function TabLabel({ color, children }: { color: ColorValue; children: string }) {
+  return (
+    <Text allowFontScaling={false} style={{ color, fontSize: 10, lineHeight: 13, marginHorizontal: -5, flexShrink: 0, textAlign: 'center' }}>
+      {children}
+    </Text>
+  );
+}
+
 export default function TabsLayout() {
   const t = useTheme();
   const { ready, error, user, needsProfilePick } = useStore();
@@ -40,6 +49,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },
+        tabBarLabel: TabLabel,
         sceneStyle: { backgroundColor: t.bg },
       }}
     >
@@ -47,6 +57,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="workouts" options={{ title: 'Workouts', tabBarIcon: icon('barbell-outline', 'barbell') }} />
       <Tabs.Screen name="plans" options={{ title: 'Plans', tabBarIcon: icon('calendar-outline', 'calendar') }} />
       <Tabs.Screen name="pilates" options={{ title: 'Pilates', tabBarIcon: icon('body-outline', 'body') }} />
+      <Tabs.Screen name="yoga" options={{ title: 'Yoga', tabBarIcon: icon('flower-outline', 'flower') }} />
       <Tabs.Screen name="progress" options={{ title: 'Progress', tabBarIcon: icon('trending-up-outline', 'trending-up') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings-outline', 'settings') }} />
     </Tabs>
